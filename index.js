@@ -563,6 +563,18 @@ async function registerCommands() {
 
 client.on('interactionCreate', async interaction => {
   if (!interaction.isChatInputCommand()) return;
+
+  const hasAccess = interaction.member?.roles?.cache?.some(role =>
+    CONFIG.ALLOWED_ROLE_IDS.includes(role.id)
+  );
+
+  if (!hasAccess) {
+    return interaction.reply({
+      content: '❌ You do not have permission to use this command.',
+      ephemeral: true,
+    });
+  }
+
   const { commandName } = interaction;
 
   if (commandName === 'pausealerts') {
@@ -723,5 +735,10 @@ client.once('ready', async () => {
   // Daily stats at 23:55 UTC (default)
   scheduleDailyStats(23, 55);
 });
+
+ALLOWED_ROLE_IDS: (process.env.ALLOWED_ROLE_IDS || '')
+  .split(',')
+  .map(id => id.trim())
+  .filter(Boolean),
 
 client.login(CONFIG.DISCORD_TOKEN);
