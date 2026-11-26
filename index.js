@@ -16,12 +16,17 @@ const statsim = axios.create({
 //  CONFIG
 // ─────────────────────────────────────────────
 const CONFIG = {
-  DISCORD_TOKEN:          process.env.DISCORD_TOKEN,
-  CLIENT_ID:              process.env.CLIENT_ID,
-  GUILD_ID:               process.env.GUILD_ID,
-  ATC_ONLINE_CHANNEL_ID:               process.env.ATC_ONLINE_CHANNEL_ID,
-  TRAFFIC_CHANNEL_ID:               process.env.TRAFFIC_CHANNEL_ID,
-  DAILY_STATS_CHANNEL_ID:               process.env.DAILY_STATS_CHANNEL_ID,  
+  DISCORD_TOKEN: process.env.DISCORD_TOKEN,
+  CLIENT_ID: process.env.CLIENT_ID,
+  GUILD_ID: process.env.GUILD_ID,
+  ATC_ONLINE_CHANNEL_ID: process.env.ATC_ONLINE_CHANNEL_ID,
+  TRAFFIC_CHANNEL_ID: process.env.TRAFFIC_CHANNEL_ID,
+  DAILY_STATS_CHANNEL_ID: process.env.DAILY_STATS_CHANNEL_ID,
+
+  ALLOWED_ROLE_IDS: (process.env.ALLOWED_ROLE_IDS || '')
+    .split(',')
+    .map(id => id.trim())
+    .filter(Boolean),
 
   POLL_INTERVAL_MS:  15000,   // VATSIM poll every 15s
   TRAFFIC_CHECK_CRON: '*/5 * * * *',
