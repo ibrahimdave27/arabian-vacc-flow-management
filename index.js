@@ -37,7 +37,7 @@ const CONFIG = {
     'OMDM', 'OMDB', 'OMFJ', 'OMRK', 'OMSJ',
     'OMDI', 'OMDL', 'OMSY', 'OMAZ',
   ],
-  OMAN_AIRPORTS:  ['OOMS', 'OOSA'],
+  OMAN_AIRPORTS:  ['OOMS', 'OOSA', 'OOMM'],
 };
 
 const ALL_ARABIAN_AIRPORTS = [
