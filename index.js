@@ -23,7 +23,7 @@ const CONFIG = {
   TRAFFIC_CHANNEL_ID:               process.env.TRAFFIC_CHANNEL_ID,
   DAILY_STATS_CHANNEL_ID:               process.env.DAILY_STATS_CHANNEL_ID,  
 
-  POLL_INTERVAL_MS:  15000, 
+  POLL_INTERVAL_MS:  15000,   // VATSIM poll every 15s
   TRAFFIC_CHECK_CRON: '*/5 * * * *',
   VATSIM_DATA_URL: 'https://data.vatsim.net/v3/vatsim-data.json',
 
@@ -32,13 +32,11 @@ const CONFIG = {
     'OMDM', 'OMDB', 'OMFJ', 'OMRK', 'OMSJ',
     'OMDI', 'OMDL', 'OMSY', 'OMAZ',
   ],
-  QATAR_AIRPORTS: ['OTHH', 'OTBD'],
   OMAN_AIRPORTS:  ['OOMS', 'OOSA'],
 };
 
 const ALL_ARABIAN_AIRPORTS = [
-  ...CONFIG.UAE_AIRPORTS,
-  ...CONFIG.QATAR_AIRPORTS,
+  ...CONFIG.UAE_AIRPORTS,,
   ...CONFIG.OMAN_AIRPORTS,
 ];
 
@@ -73,8 +71,6 @@ const AIRPORT_COORDS = {
   OMFJ: { lat: 25.1122, lon: 56.3240 },
   OMRK: { lat: 25.6136, lon: 55.9388 },
   OMSJ: { lat: 25.3286, lon: 55.5172 },
-  OTHH: { lat: 25.2731, lon: 51.6081 },
-  OTBD: { lat: 25.2611, lon: 51.5653 },
   OOMS: { lat: 23.5933, lon: 58.2844 },
   OOSA: { lat: 17.0387, lon: 54.0911 },
   OMDI: { lat: 25.1500, lon: 52.8667 },
@@ -83,6 +79,7 @@ const AIRPORT_COORDS = {
   OMAZ: { lat: 24.8667, lon: 53.0833 },
 };
 
+// Replace with your Discord CDN link after uploading the Arabian vACC icon
 const VACC_LOGO = process.env.VACC_LOGO_URL || '';
 
 const COLOR_ONLINE  = 0x00ff00;
@@ -93,15 +90,16 @@ const COLOR_STATS   = 0xf5a623;
 // ─────────────────────────────────────────────
 //  STATE
 // ─────────────────────────────────────────────
-const onlineControllers = new Map();  
-const pausedAirports    = new Map();   
-const alertedAirports   = new Set();  
+const onlineControllers = new Map();   // callsign → controller object
+const pausedAirports    = new Map();   // icao → timestamp paused until
+const alertedAirports   = new Set();   // icao codes already alerted this cycle
 
 const DEFAULT_THRESHOLD = 5;
 const airportThresholds = new Map();
 
+// Daily stats cron job — replaceable via /setstatstime command
 let dailyStatsCron = null;
-let dailyStatsTime = { hour: 23, minute: 55 }; 
+let dailyStatsTime = { hour: 23, minute: 55 }; // default 23:55 UTC
 
 // ─────────────────────────────────────────────
 //  DISCORD CLIENT
@@ -292,14 +290,17 @@ async function checkTrafficAlerts() {
       const coords = AIRPORT_COORDS[icao];
       if (!coords) continue;
 
+      // Departures: pilots whose departure airport = icao and not yet airborne (groundspeed < 50)
       const deps = pilots.filter(p =>
         p.flight_plan?.departure === icao && p.groundspeed < 50
       ).length;
 
+      // Prefiles: filed flight plans departing from icao
       const pres = prefiles.filter(p =>
         p.flight_plan?.departure === icao
       ).length;
 
+      // Arrivals within 100NM
       const arrs = pilots.filter(p => {
         if (p.flight_plan?.arrival !== icao) return false;
         const dist = getDistanceNM(coords.lat, coords.lon, p.latitude, p.longitude);
@@ -308,6 +309,7 @@ async function checkTrafficAlerts() {
 
       const combined = deps + pres + arrs;
 
+    // get airport-specific threshold or fallback
     const threshold = airportThresholds.get(icao) ?? DEFAULT_THRESHOLD;
 
     if (combined < threshold) {
@@ -317,6 +319,7 @@ async function checkTrafficAlerts() {
 
     if (alertedAirports.has(icao)) continue;
 
+      // Controllers online at this airport
       const controllersOnline = [...onlineControllers.keys()].filter(cs =>
         extractICAO(cs) === icao
       );
@@ -445,7 +448,6 @@ async function sendDailyStats() {
 	}
     const regions = [
       { name: 'UAE',   flag: '🇦🇪', airports: CONFIG.UAE_AIRPORTS   },
-      { name: 'Qatar', flag: '🇶🇦', airports: CONFIG.QATAR_AIRPORTS },
       { name: 'Oman',  flag: '🇴🇲', airports: CONFIG.OMAN_AIRPORTS  },
     ];
     for (const region of regions) {
@@ -572,6 +574,7 @@ client.on('interactionCreate', async interaction => {
     const until = Date.now() + hours * 60 * 60 * 1000;
     pausedAirports.set(icao, until);
 
+    // Format: "Traffic alerts for OTHH paused until 2025-12-31 13:39z"
     const untilDate = new Date(until);
     const dateStr   = untilDate.toISOString().slice(0, 10);
     const timeStr   = toUtcZ(untilDate);
@@ -697,6 +700,7 @@ client.once('ready', async () => {
 
   await registerCommands();
 
+  // Pre-load currently online controllers (no spam on startup)
   try {
     const { data } = await axios.get(CONFIG.VATSIM_DATA_URL, { timeout: 10000 });
     for (const c of data.controllers || []) {
@@ -710,10 +714,13 @@ client.once('ready', async () => {
     console.error('Failed to pre-load controllers:', err.message);
   }
 
+  // Poll VATSIM every 15s
   setInterval(pollVatsim, CONFIG.POLL_INTERVAL_MS);
 
+  // Traffic alerts every 5 minutes
   cron.schedule(CONFIG.TRAFFIC_CHECK_CRON, checkTrafficAlerts, { timezone: 'UTC' });
 
+  // Daily stats at 23:55 UTC (default)
   scheduleDailyStats(23, 55);
 });
 
